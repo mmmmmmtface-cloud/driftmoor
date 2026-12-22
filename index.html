@@ -39,7 +39,7 @@ h1{font:700 clamp(58px,14vw,96px)/.9 'Grenze Gotisch',serif;margin:0 0 12px;colo
 #card p{margin:0 0 14px}
 dl{display:grid;grid-template-columns:auto auto;gap:2px 18px;justify-content:center;text-align:left;margin:0 0 18px}
 dt{font-weight:700}dd{margin:0}
-#versions{margin-top:10px}#versions summary{display:inline-block;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;list-style:none}#versions summary::-webkit-details-marker{display:none}#versions summary:focus-visible{outline:3px solid #fff;border-radius:10px}#versions dl{grid-template-columns:auto 1fr;gap:8px 14px;margin:4px 0 0;padding:12px 16px;border-radius:10px;background:#3a1b3fcc;color:#fff3df}
+#versions{margin-top:10px}#versions summary{display:inline-block;padding:10px 16px;min-height:44px;font-weight:700;cursor:pointer;text-decoration:underline;text-underline-offset:3px;list-style:none}#versions summary::-webkit-details-marker{display:none}#versions summary:focus-visible{outline:3px solid #fff;border-radius:10px}#versions dl{grid-template-columns:auto 1fr;gap:8px 14px;margin:4px 0 0;padding:12px 16px;border-radius:10px;background:#3a1b3fcc;color:#fff3df}#versions dt{align-self:center}#versions dd{text-align:left}#versions a,#versions b{display:block;min-height:44px;line-height:44px;padding:0 14px;border-radius:10px;text-align:center;white-space:nowrap;font-weight:700}#versions a{background:#fff3df;color:#3a1b3f;text-decoration:none}#versions a:focus-visible{outline:3px solid #fff;outline-offset:2px}
 #fresh{background:#3a1b3f;color:#fff3df;margin-left:8px}
 @media(max-height:480px){#card{max-width:640px;font-size:15px;line-height:1.3}h1{font-size:44px;margin-bottom:6px}#card p{margin-bottom:8px}dl{margin-bottom:10px}}
 @media(display-mode:standalone),(display-mode:fullscreen){#sky,#night,canvas,#ouch,#menu{bottom:auto;height:100vh}}
@@ -53,7 +53,7 @@ body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;oversc
 <dl id="keys"><dt>W A S D</dt><dd>Move</dd><dt>Hold Shift</dt><dd>Sneak: you can’t fall off edges</dd><dt>Space</dt><dd>Jump, hold in the air to glide</dd><dt>Left click or F</dt><dd>Swing at a Mossling, or hold to break a block</dd><dt>Right click or R</dt><dd>Place</dd><dt>1–8 or wheel</dt><dd>Choose a block</dd></dl>
 <p id="tip" hidden>For full screen on iPhone: tap Share, then Add to Home Screen, and open Driftmoor from there.</p>
 <button id="go">Play</button><button id="fresh">Start over</button>
-<details id="versions"><summary>Version 1.4</summary><dl><dt>1.4</dt><dd>New phone controls with no buttons: tap to place, hold to break, right where your finger is. Added this versions list.</dd><dt>1.3</dt><dd>The game fills the whole screen.</dd></dl></details></div></div>
+<details id="versions"><summary>Version 1.4: change</summary><dl><dt><b>1.4 (now)</b></dt><dd>New phone controls with no buttons: tap to place, hold to break, right where your finger is.</dd><dt><a href="1.3.html">Play 1.3</a></dt><dd>The game fills the whole screen. Phones have Dig, Place, Jump and Sneak buttons.</dd></dl></details></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
@@ -366,6 +366,7 @@ function begin(s,lv=1){st=s&&s.e&&s.lv?s:{lv,left:rules(lv).time,over:'',seed:Ma
   generate();for(let i=0;i<N;i++)for(let j=0;j<N;j++)build(i,j);populate();
   if(st.p){[P.x,P.y,P.z,P.yaw,P.pitch]=st.p;P.vx=P.vy=P.vz=0;if(hits())home()}else home();P.safe=0;away();bar();save()}
 function start(d){let s=d&&d.e&&d.lv?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}begin(s);$('text').innerHTML=`Find the hidden ${GEM} and dig it up before time runs out. Level ${st.lv}: ${brief(st.lv)}`;if(st.over)result();else if(st.left<rules(st.lv).time)$('go').textContent='Continue';requestAnimationFrame(frame)}
+$('versions').onclick=e=>{if(e.target.closest('a'))save()};addEventListener('pageshow',e=>{if(e.persisted)location.reload()});
 const hot=window.claude?.hot;hot?.snapshot?.(()=>st?state():{});hot?.ready?hot.ready(start):start(hot?.data??{});
 }
 </script></body></html>
