@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8"><title>Driftmoor</title>
 <meta name="claude:search" content="Driftmoor is a first-person voxel sandbox game set on floating islands. The player carries a sword, chips away at blocks and places them, fends off Mosslings (cute mossy creatures that chase and bonk), builds bridges, glides between isles and races the clock to find a heartstone block hidden somewhere in each level's world. Marigold turf, plum rock and teal trees under a peach sky. Also: block building game, sword fighting, 3D sandbox, exploration.">
-<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Driftmoor"><meta name="theme-color" content="#3a1b3f">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Alegreya+Sans:wght@500;700&display=swap">
 <style>
 *{box-sizing:border-box}
@@ -12,8 +13,8 @@ html,body{margin:0;height:100%;overflow:hidden;background:#f4a58a;color:#fff3df;
 canvas{touch-action:none;outline:0}
 button{font:700 17px 'Alegreya Sans',system-ui,sans-serif;color:#3a1b3f;background:#ffc24b;border:0;border-radius:10px;min-height:44px;padding:8px 20px;cursor:pointer}
 button:focus-visible{outline:3px solid #fff}
-#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #3a1b3f}
-#aim{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #3a1b3f88}
+#hud{position:fixed;inset:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px);pointer-events:none;text-shadow:0 1px 3px #3a1b3f}
+#aim{position:fixed;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #3a1b3f88}
 #aim:after{content:'';position:absolute;inset:-11px;border-radius:50%;background:conic-gradient(#ffc24b calc(var(--p,0)*360deg),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 72%,#000 75%);mask:radial-gradient(closest-side,#0000 72%,#000 75%)}
 #goal{position:absolute;left:16px;top:14px;font-weight:700}
 #hunt{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;font-weight:700}
@@ -33,14 +34,17 @@ body:has(#menu:not([hidden])) #hud{visibility:hidden}
 .t #touch{display:block}.t #bar button{width:38px}.t #bar{gap:3px}
 #touch button{position:absolute;right:16px;width:68px;height:56px;padding:0;pointer-events:auto;touch-action:none;opacity:.88;user-select:none;-webkit-user-select:none}
 #dig{bottom:148px}#put{bottom:84px}#touch #jump{right:94px;bottom:84px}#touch #sneak{right:94px;bottom:148px}#sneak[aria-pressed=true]{background:#fff3df}
-#menu{position:fixed;inset:0;display:grid;place-items:center;background:#3a1b3f80;overflow:auto;padding:16px}
+#menu{position:fixed;inset:0;display:flex;background:#3a1b3f80;overflow:auto;padding:max(16px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(16px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px))}
 #menu[hidden]{display:none}
-#card{max-width:460px;text-align:center}
+#card{margin:auto;max-width:460px;text-align:center}
 h1{font:700 clamp(58px,14vw,96px)/.9 'Grenze Gotisch',serif;margin:0 0 12px;color:#ffe3ac}
 #card p{margin:0 0 14px}
 dl{display:grid;grid-template-columns:auto auto;gap:2px 18px;justify-content:center;text-align:left;margin:0 0 18px}
 dt{font-weight:700}dd{margin:0}
 #fresh{background:#3a1b3f;color:#fff3df;margin-left:8px}
+@media(max-height:480px){#card{max-width:640px;font-size:15px;line-height:1.3}h1{font-size:44px;margin-bottom:6px}#card p{margin-bottom:8px}dl{margin-bottom:10px}}
+@media(display-mode:standalone),(display-mode:fullscreen){#sky,#night,canvas,#ouch,#menu{bottom:auto;height:100vh}}
+body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;overscroll-behavior:none}#bar button{touch-action:manipulation}
 </style></head><body>
 <div id="sky"></div><div id="night"></div><canvas id="c" tabindex="0" aria-label="Driftmoor game view"></canvas>
 <div id="ouch"></div><div id="hud"><div id="aim"></div><div id="goal"></div><div id="hunt"><div id="lv"></div><div id="clock"></div><div id="heat"></div></div><div id="msg" role="status"></div><div id="bar"></div>
@@ -49,6 +53,7 @@ dt{font-weight:700}dd{margin:0}
 <p id="text"></p>
 <p>Watch the heat gauge: it goes from Cold to Burning as you close in. Each star shard adds 15 seconds, up to the level’s limit. Watch out for Mosslings: a bonk costs 5 seconds, and three sword hits beat one.</p>
 <dl id="keys"><dt>W A S D</dt><dd>Move</dd><dt>Hold Shift</dt><dd>Sneak: you can’t fall off edges</dd><dt>Space</dt><dd>Jump, hold in the air to glide</dd><dt>Left click or F</dt><dd>Swing at a Mossling, or hold to break a block</dd><dt>Right click or R</dt><dd>Place</dd><dt>1–8 or wheel</dt><dd>Choose a block</dd></dl>
+<p id="tip" hidden>For full screen on iPhone: tap Share, then Add to Home Screen, and open Driftmoor from there.</p>
 <button id="go">Play</button><button id="fresh">Start over</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
@@ -272,12 +277,18 @@ function result(){const n=st.lv;if(st.over==='won')card('Found it!',`Level ${n} 
   else card('Time’s up',`The heartstone was ${Math.round(st.off)} m away. Try level ${n} again in a new world. ${brief(n)}`,'Try again')}
 function finish(won){st.over=won?'won':'lost';st.off=gap();pause();result();if(document.pointerLockElement)document.exitPointerLock()}
 function pause(){playing=false;card(`Level ${st.lv}`,`${clock(st.left)} left on the clock. Find the ${GEM} and dig it up.`,'Continue');for(const k in K)K[k]=0;hold.dig=hold.put=0;dig.k='';dig.p=swing=cut=0;mx=mz=0;save()}
-function play(){playing=true;$('menu').hidden=true;$('c').focus();if(!document.body.classList.contains('t'))try{const p=$('c').requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch{}}
-if(matchMedia('(pointer:coarse)').matches){document.body.classList.add('t');$('keys').innerHTML='<dt>Left side</dt><dd>Drag to move</dd><dt>Right side</dt><dd>Drag to look</dd><dt>Dig</dt><dd>Swing at a Mossling, or hold to break a block</dd><dt>Jump</dt><dd>Hold in the air to glide</dd><dt>Sneak</dt><dd>Tap on or off: you can’t fall off edges</dd>'}
+// Play fills the whole screen where the browser allows it. While it switches, a short loss of focus must not pause the game.
+const touchy=()=>document.body.classList.contains('t'),full=()=>document.fullscreenElement||document.webkitFullscreenElement;let going=0;
+function lock(){if(!touchy()&&!document.pointerLockElement)try{const p=$('c').requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch{}}
+function fill(){const d=document.documentElement,f=d.requestFullscreen||d.webkitRequestFullscreen;if(!f||full())return;going=performance.now()+1500;try{const p=f.call(d,{navigationUI:'hide'});p&&p.catch&&p.catch(()=>going=0)}catch{going=0}}
+for(const n of['fullscreenchange','webkitfullscreenchange'])document.addEventListener(n,()=>{if(!playing)return;if(full())lock();else pause()});
+function play(){playing=true;$('menu').hidden=true;$('c').focus();lock();fill()}
+if(matchMedia('(pointer:coarse)').matches){document.body.classList.add('t');$('keys').innerHTML='<dt>Left side</dt><dd>Drag to move</dd><dt>Right side</dt><dd>Drag to look</dd><dt>Dig</dt><dd>Swing at a Mossling, or hold to break a block</dd><dt>Jump</dt><dd>Hold in the air to glide</dd><dt>Sneak</dt><dd>Tap on or off: you can’t fall off edges</dd>';
+  $('tip').hidden=!!(document.fullscreenEnabled||document.webkitFullscreenEnabled||navigator.standalone||top!==self||!/iPhone|iPod/.test(navigator.userAgent))}
 $('go').onclick=()=>{if(st.over)begin(null,st.over==='won'?st.lv+1:st.lv);play();if(st.left===rules(st.lv).time)say(`Level ${st.lv}. Find the heartstone!`)};
 let sure=0;$('fresh').onclick=()=>{if(!sure){sure=1;$('fresh').textContent='Back to level 1?';setTimeout(()=>{sure=0;$('fresh').textContent='Start over'},3000);return}sure=0;$('fresh').textContent='Start over';begin(null);play()};
-document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing)pause()});
-addEventListener('blur',()=>playing&&pause());
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing&&performance.now()>going)pause()});
+addEventListener('blur',()=>playing&&performance.now()>going&&pause());
 addEventListener('keydown',e=>{if(!playing)return;if(e.code==='Escape')return pause();if(/^(Space|Arrow)/.test(e.code))e.preventDefault();K[e.code]=1;if(/^Digit[1-8]$/.test(e.code))choose(+e.code[5]-1);if(!e.repeat&&e.code==='KeyF'){hold.dig=cut=1;next=0}if(!e.repeat&&e.code==='KeyR'){hold.put=1;next=0}});
 addEventListener('keyup',e=>{K[e.code]=0;if(e.code==='KeyF')hold.dig=0;if(e.code==='KeyR')hold.put=0});
 addEventListener('wheel',e=>playing&&choose(sel+Math.sign(e.deltaY)),{passive:true});
@@ -319,7 +330,7 @@ function goal(){
 const day=new THREE.Color(1,1,1),dark=new THREE.Color(.36,.34,.62),fd=new THREE.Color(0xffd2a0),fn=new THREE.Color(0x4a2c66);
 let was=performance.now(),saveT=0;
 function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-was)/1000);was=now;
-  const w=innerWidth,h=innerHeight;if(frame.w!==w||frame.h!==h){frame.w=w;frame.h=h;R.setSize(w,h,false);cam.aspect=handCam.aspect=w/h;cam.updateProjectionMatrix();handCam.updateProjectionMatrix()}
+  const w=$('c').clientWidth||innerWidth,h=$('c').clientHeight||innerHeight;if(frame.w!==w||frame.h!==h){frame.w=w;frame.h=h;R.setSize(w,h,false);cam.aspect=handCam.aspect=w/h;cam.updateProjectionMatrix();handCam.updateProjectionMatrix()}
   if(playing){time+=dt;st.t+=dt;step(dt)}
   const k=Math.max(0,Math.min(1,.5-Math.cos(st.t/240*6.283)*.9-.35));solid.color.lerpColors(day,dark,k);scene.fog.color.lerpColors(fd,fn,k);$('night').style.opacity=k;
   cam.position.set(P.x,P.y+P.eye,P.z);cam.rotation.set(P.pitch,P.yaw,0);
