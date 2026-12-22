@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Driftmoor</title>
+<meta name="claude:search" content="Driftmoor is a first-person voxel sandbox game set on floating islands. The player carries a sword, chips away at blocks and places them, fends off Mosslings (cute mossy creatures that chase and bonk), builds bridges, glides between isles and races the clock to find a heartstone block hidden somewhere in each level's world. Marigold turf, plum rock and teal trees under a peach sky. Also: block building game, sword fighting, 3D sandbox, exploration.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grenze+Gotisch:wght@700&family=Alegreya+Sans:wght@500;700&display=swap">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;overflow:hidden;background:#f4a58a;color:#fff3df;font:500 17px/1.45 'Alegreya Sans',system-ui,sans-serif}
+#sky,#night,canvas{position:fixed;inset:0;width:100%;height:100%}
+#sky{background:linear-gradient(#2f8f9a,#8fc4b0 38%,#ffd9a0 62%,#f4a58a)}
+#night{background:linear-gradient(#130f33,#3b2460 60%,#7b3b6c);opacity:0}
+canvas{touch-action:none;outline:0}
+button{font:700 17px 'Alegreya Sans',system-ui,sans-serif;color:#3a1b3f;background:#ffc24b;border:0;border-radius:10px;min-height:44px;padding:8px 20px;cursor:pointer}
+button:focus-visible{outline:3px solid #fff}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 1px 3px #3a1b3f}
+#aim{position:absolute;left:50%;top:50%;width:10px;height:10px;margin:-5px;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1px #3a1b3f88}
+#aim:after{content:'';position:absolute;inset:-11px;border-radius:50%;background:conic-gradient(#ffc24b calc(var(--p,0)*360deg),#0000 0);-webkit-mask:radial-gradient(closest-side,#0000 72%,#000 75%);mask:radial-gradient(closest-side,#0000 72%,#000 75%)}
+#goal{position:absolute;left:16px;top:14px;font-weight:700}
+#hunt{position:absolute;left:50%;top:10px;transform:translateX(-50%);text-align:center;font-weight:700}
+#clock{font-size:42px;line-height:1;font-variant-numeric:tabular-nums}
+#hunt.low #clock{color:#fff;background:#c4183f;border-radius:8px;padding:2px 10px}
+#heat{display:inline-block;min-width:92px;margin-top:6px;padding:1px 12px;border-radius:8px;text-shadow:none;color:#fff}
+@media(max-width:640px){#hunt{left:auto;right:14px;transform:none}#clock{font-size:32px}}
+body:has(#menu:not([hidden])) #hud{visibility:hidden}
+.gem{white-space:nowrap;color:#fff}.gem i{display:inline-block;width:15px;height:15px;margin-right:5px;border-radius:4px;background:#ff2f6d;vertical-align:-2px;box-shadow:inset 0 -4px #0003}
+#msg{position:absolute;left:16px;right:16px;top:22%;text-align:center;font-size:22px;font-weight:700;transition:opacity .5s;opacity:0}
+#bar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:5px;pointer-events:auto}
+#bar button{position:relative;width:46px;height:52px;min-height:0;padding:0;border-radius:9px;background:#3a1b3fcc;color:#fff;font-size:14px;display:flex;flex-direction:column;align-items:center;justify-content:center}
+#bar i{width:24px;height:24px;border-radius:6px;box-shadow:inset 0 -5px #0003}
+#bar button[aria-pressed=true]{background:#fff3df;color:#3a1b3f;text-shadow:none}
+#ouch{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .6s;background:radial-gradient(#ff2f6d00 45%,#ff2f6daa)}#aim.foe{border-color:#ff2f6d;background:#fff}
+#touch{display:none}
+.t #touch{display:block}.t #bar button{width:38px}.t #bar{gap:3px}
+#touch button{position:absolute;right:16px;width:68px;height:56px;padding:0;pointer-events:auto;touch-action:none;opacity:.88;user-select:none;-webkit-user-select:none}
+#dig{bottom:148px}#put{bottom:84px}#touch #jump{right:94px;bottom:84px}#touch #sneak{right:94px;bottom:148px}#sneak[aria-pressed=true]{background:#fff3df}
+#menu{position:fixed;inset:0;display:grid;place-items:center;background:#3a1b3f80;overflow:auto;padding:16px}
+#menu[hidden]{display:none}
+#card{max-width:460px;text-align:center}
+h1{font:700 clamp(58px,14vw,96px)/.9 'Grenze Gotisch',serif;margin:0 0 12px;color:#ffe3ac}
+#card p{margin:0 0 14px}
+dl{display:grid;grid-template-columns:auto auto;gap:2px 18px;justify-content:center;text-align:left;margin:0 0 18px}
+dt{font-weight:700}dd{margin:0}
+#fresh{background:#3a1b3f;color:#fff3df;margin-left:8px}
+</style></head><body>
+<div id="sky"></div><div id="night"></div><canvas id="c" tabindex="0" aria-label="Driftmoor game view"></canvas>
+<div id="ouch"></div><div id="hud"><div id="aim"></div><div id="goal"></div><div id="hunt"><div id="lv"></div><div id="clock"></div><div id="heat"></div></div><div id="msg" role="status"></div><div id="bar"></div>
+<div id="touch"><button id="dig">Dig</button><button id="put">Place</button><button id="jump">Jump</button><button id="sneak" aria-pressed="false">Sneak</button></div></div>
+<div id="menu"><div id="card"><h1 id="title">Driftmoor</h1>
+<p id="text"></p>
+<p>Watch the heat gauge: it goes from Cold to Burning as you close in. Each star shard adds 15 seconds, up to the level’s limit. Watch out for Mosslings: a bonk costs 5 seconds, and three sword hits beat one.</p>
+<dl id="keys"><dt>W A S D</dt><dd>Move</dd><dt>Hold Shift</dt><dd>Sneak: you can’t fall off edges</dd><dt>Space</dt><dd>Jump, hold in the air to glide</dd><dt>Left click or F</dt><dd>Swing at a Mossling, or hold to break a block</dd><dt>Right click or R</dt><dd>Place</dd><dt>1–8 or wheel</dt><dd>Choose a block</dd></dl>
+<button id="go">Play</button><button id="fresh">Start over</button></div></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const $=i=>document.getElementById(i),W=112,H=56,C=16,N=W/C,KEY='driftmoor2';
+// id: name, side colour, top colour
+const B=[0,['Turf',0x9c5a5e,0xf2ab3c],['Loam',0x9c5a5e],['Plumrock',0x6d5480],['Trunk',0xe8d3bd],['Canopy',0x1f9c94],['Plank',0xd9774f],['Lume',0xfff0a0],['Chalk',0xf7e9d8],['Heartstone',0xff2f6d],['Moss',0x7c9a4e,0xb59872]];
+const HEART=9;
+// seconds of holding the button to break each block, by id
+const HARD=[0,1,1,2.5,1.8,.5,1.2,1.2,1.5,3];
+// Difficulty per level: seconds on the clock, blocks of earth on top of the heartstone, warm and hot distances
+const rules=n=>({time:Math.max(120,240-(n-1)*20),deep:Math.min(4,n>>1),warm:Math.max(16,23-n),hot:Math.max(7,11-n)}),BURN=4,BONUS=15;
+const clock=t=>{t=Math.max(0,Math.ceil(t));return`${t/60|0}:${String(t%60).padStart(2,'0')}`};
+let world,st,isles,heart,chunks=[],shards=[],beam,sel=5,playing=false,time=0,edited=false;
+const id=(x,y,z)=>x+W*(z+W*y),inside=(x,y,z)=>x>=0&&y>=0&&z>=0&&x<W&&y<H&&z<W;
+const get=(x,y,z)=>inside(x,y,z)?world[id(x,y,z)]:0;
+const hash=(x,y,s)=>{let n=Math.imul(x|0,374761393)^Math.imul(y|0,668265263)^Math.imul(s|0,1274126177);n=Math.imul(n^n>>>13,1103515245);return((n^n>>>16)>>>0)/4294967296};
+const noise=(x,y,s)=>{const a=Math.floor(x),b=Math.floor(y),f=t=>t*t*(3-2*t),u=f(x-a),v=f(y-b),h=(i,j)=>hash(a+i,b+j,s);return(h(0,0)*(1-u)+h(1,0)*u)*(1-v)+(h(0,1)*(1-u)+h(1,1)*u)*v};
+const surface=(x,z)=>{for(let y=H-1;y>=0;y--)if(get(x,y,z))return y;return-1};
+
+function generate(){
+  const s=st.seed;world=new Uint8Array(W*W*H);isles=[{x:56,z:56,r:21,h:24}];
+  for(let i=0;i<6;i++){const a=i/6*6.283+hash(i,1,s)*.35,d=37+hash(i,2,s)*3;
+    isles.push({x:Math.round(56+Math.cos(a)*d),z:Math.round(56+Math.sin(a)*d),r:9+hash(i,3,s)*3,h:19+Math.floor(hash(i,4,s)*12)})}
+  for(const q of isles)for(let x=0;x<W;x++)for(let z=0;z<W;z++){
+    const d=Math.hypot(x-q.x,z-q.z)/(q.r*(.82+.36*noise(x/6,z/6,s+9)));if(d>=1)continue;
+    const top=Math.round(q.h+(noise(x/9,z/9,s)-.5)*7*Math.min(1,d*2)),low=Math.round(top-2-(1-d*d)*q.r*.75-noise(x/3,z/3,s+5)*3);
+    for(let y=Math.max(1,low);y<=top;y++)world[id(x,y,z)]=y===top?1:y>top-3?2:hash(x*7+y,z*5+y,s)>.985?7:3}
+  isles.forEach((q,k)=>{for(let i=0;i<(k?5:16);i++){
+    const a=hash(i,k+20,s)*6.283,d=(.35+.5*hash(i,k+40,s))*q.r,x=Math.round(q.x+Math.cos(a)*d),z=Math.round(q.z+Math.sin(a)*d),y=surface(x,z);
+    if(y<0||get(x,y,z)!==1)continue;
+    const t=3+Math.floor(hash(i,k+60,s)*3);for(let j=1;j<=t;j++)world[id(x,y+j,z)]=4;
+    // flat tiered parasol crowns
+    for(const[o,r]of[[0,2.6],[1,1.5]])for(let u=-3;u<=3;u++)for(let v=-3;v<=3;v++)if(Math.hypot(u,v)<=r&&inside(x+u,y+t+o,z+v)&&!get(x+u,y+t+o,z+v))world[id(x+u,y+t+o,z+v)]=5}});
+  const y=surface(56,56);for(let j=0;j<8;j++)for(let u=-1;u<2;u++)for(let v=-1;v<2;v++)if(j<2||!u&&!v||j===7)world[id(56+u,y+j,56+v)]=8;
+  world[id(56,y+8,56)]=7;isles[0].top=y+9;
+  isles.forEach((q,k)=>{if(k)q.top=surface(q.x,q.z)+2});
+  // hide the heartstone on one of the outer isles
+  heart=null;const deep=rules(st.lv).deep;
+  for(let i=0;i<900&&!heart;i++){const q=isles[1+Math.floor(hash(i,80,s)*6)],a=hash(i,81,s)*6.283,d=Math.sqrt(hash(i,82,s))*q.r*.75,x=Math.round(q.x+Math.cos(a)*d),z=Math.round(q.z+Math.sin(a)*d),y=surface(x,z);
+    if(y>deep&&get(x,y,z)===1&&get(x,y-deep,z)&&(x!==q.x||z!==q.z))heart=[x,y-deep,z]}
+  world[id(...heart)]=HEART;
+  for(const k in st.e)world[k]=st.e[k];
+}
+
+const R=new THREE.WebGLRenderer({canvas:$('c'),alpha:true,antialias:true}),scene=new THREE.Scene(),cam=new THREE.PerspectiveCamera(72,1,.08,220);
+R.setPixelRatio(Math.min(devicePixelRatio,2));cam.rotation.order='YXZ';scene.fog=new THREE.Fog(0xffd2a0,35,120);
+const tc=document.createElement('canvas');tc.width=tc.height=64;{const g=tc.getContext('2d');g.fillStyle='#dcd6de';g.fillRect(0,0,64,64);g.fillStyle='#fff';g.beginPath();g.moveTo(10,3);g.arcTo(61,3,61,61,9);g.arcTo(61,61,3,61,9);g.arcTo(3,61,3,3,9);g.arcTo(3,3,61,3,9);g.fill()}
+const tex=new THREE.CanvasTexture(tc);tex.anisotropy=4;
+const solid=new THREE.MeshBasicMaterial({map:tex,vertexColors:true}),glow=new THREE.MeshBasicMaterial({map:tex,vertexColors:true});
+const col=new THREE.Color(),FL=[.8,.8,1,.55,.68,.68];
+function build(cx,cz){
+  const parts=[0,1].map(()=>({p:[],c:[],u:[],i:[]}));
+  for(let y=0;y<H;y++)for(let z=cz*C;z<cz*C+C;z++)for(let x=cx*C;x<cx*C+C;x++){
+    const b=get(x,y,z);if(!b)continue;const o=parts[b===7?1:0],jit=.93+hash(x+y*31,z,3)*.12;
+    for(let f=0;f<6;f++){const d=f>>1,s=f&1?-1:1,n=[x,y,z];n[d]+=s;if(get(...n))continue;
+      const u=(d+1)%3,v=(d+2)%3,k=o.p.length/3,ao=[];col.set(b===1&&f===2?B[1][2]:B[b][1]);
+      for(const[a,e]of[[0,0],[1,0],[1,1],[0,1]]){
+        const p=[x,y,z];if(s>0)p[d]++;p[u]+=a;p[v]+=e;o.p.push(...p);o.u.push(a,e);
+        const m=n.slice(),w=n.slice(),q=n.slice();m[u]+=a?1:-1;w[v]+=e?1:-1;q[u]=m[u];q[v]=w[v];
+        const A=!!get(...m),D=!!get(...w),g=A&&D?0:3-A-D-!!get(...q);ao.push(g);
+        const l=b===7?1:FL[f]*(.55+.15*g)*jit;o.c.push(col.r*l,col.g*l,col.b*l)}
+      const t=ao[0]+ao[2]>=ao[1]+ao[3]?[0,1,2,0,2,3]:[1,2,3,1,3,0];if(s<0)t.reverse();for(const j of t)o.i.push(k+j)}}
+  const c=cx+cz*N;for(const m of chunks[c]||[]){scene.remove(m);m.geometry.dispose()}
+  chunks[c]=parts.map((o,j)=>{const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(o.p,3));g.setAttribute('color',new THREE.Float32BufferAttribute(o.c,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(o.u,2));g.setIndex(o.i);const m=new THREE.Mesh(g,j?glow:solid);if(o.i.length)scene.add(m);return m});
+}
+function set(x,y,z,b){world[id(x,y,z)]=b;st.e[id(x,y,z)]=b;edited=true;const seen=new Set;
+  for(const a of[-1,0,1])for(const c of[-1,0,1]){const i=Math.floor((x+a)/C),j=Math.floor((z+c)/C);if(i>=0&&j>=0&&i<N&&j<N&&!seen.has(i+j*N)){seen.add(i+j*N);build(i,j)}}}
+
+const pick=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(1.01,1.01,1.01)),new THREE.LineBasicMaterial({color:0x3a1b3f}));scene.add(pick);
+// cracks that spread over the block being broken, five stages
+const cracks=[1,2,3,4,5].map(n=>{const c=document.createElement('canvas');c.width=c.height=64;const g=c.getContext('2d');g.strokeStyle='#2a1030';g.lineCap='square';
+  for(let i=0;i<n*2+1;i++){let x=32,y=32,a=i*2.4+hash(i,1,7);g.lineWidth=i<3?4:2.5;g.beginPath();g.moveTo(x,y);for(let j=0;j<1+n;j++){a+=(hash(i,j,8)-.5)*1.5;x+=Math.cos(a)*8;y+=Math.sin(a)*8;g.lineTo(x,y)}g.stroke()}
+  return new THREE.CanvasTexture(c)});
+const crack=new THREE.Mesh(new THREE.BoxGeometry(1.006,1.006,1.006),new THREE.MeshBasicMaterial({map:cracks[0],transparent:true,opacity:.85,depthWrite:false}));crack.visible=false;scene.add(crack);
+// chips that fly off a block
+const chips=[...Array(28)].map(()=>{const m=new THREE.Mesh(new THREE.BoxGeometry(.11,.11,.11),new THREE.MeshBasicMaterial());m.visible=false;m.v=new THREE.Vector3();m.life=0;scene.add(m);return m});let chipN=0;
+function burst(c,b,n){for(let i=0;i<n;i++){const m=chips[chipN++%chips.length],q=()=>Math.random()-.5;m.position.set(c[0]+.5+q(),c[1]+.5+q(),c[2]+.5+q());m.v.set(q()*4,1.5+Math.random()*2.5,q()*4);m.material.color.set(B[b][i%3?1:2]||B[b][1]).multiply(solid.color);m.life=.6;m.visible=true}}
+// the sword and the hand holding it: drawn over the world with its own camera, so it never pokes into blocks
+const handScene=new THREE.Scene(),handCam=new THREE.PerspectiveCamera(60,1,.05,10),handMat=new THREE.MeshBasicMaterial({vertexColors:true}),hand=new THREE.Group(),sword=new THREE.Group(),arm=new THREE.Group();handScene.add(hand,arm);hand.add(sword);R.autoClear=false;
+const slab=(to,w,h,d,x,y,z,c,mat=handMat,lit=[.74,.88,1,.5,.95,.66])=>{const g=new THREE.BoxGeometry(w,h,d),a=[];col.set(c);for(let f=0;f<6;f++)for(let i=0;i<4;i++){const l=lit[f];a.push(col.r*l,col.g*l,col.b*l)}g.setAttribute('color',new THREE.Float32BufferAttribute(a,3));const m=new THREE.Mesh(g,mat);m.position.set(x,y,z);to.add(m);return m};
+for(const p of[
+  [.075,.075,.075,0,-.17,0,0xff2f6d],[.05,.2,.05,0,-.05,0,0x6d3a4e],[.058,.022,.058,0,-.1,0,0xf2ab3c],[.058,.022,.058,0,0,0,0xf2ab3c],
+  [.25,.05,.075,0,.07,0,0xf2ab3c],[.05,.07,.085,-.125,.085,0,0xffd06a],[.05,.07,.085,.125,.085,0,0xffd06a],[.06,.06,.095,0,.07,0,0xff2f6d],
+  [.105,.5,.03,0,.345,0,0xf7e9d8],[.035,.46,.042,0,.325,0,0x35b8ae],[.075,.06,.03,0,.625,0,0xf7e9d8],[.04,.05,.03,0,.68,0,0xfffaf0]])slab(sword,...p);
+slab(arm,.11,.11,.12,0,0,0,0xd9774f);slab(arm,.13,.13,.05,0,0,.08,0xffe3ac);slab(arm,.105,.105,.6,0,0,.4,0x1f9c94);
+let swing=0,walk=0;
+function drawHand(dt){
+  if(hold.dig||swing>0){swing+=dt/.38;if(swing>=1)swing=hold.dig?swing%1:0}
+  walk+=dt*Math.min(7,Math.hypot(P.vx,P.vz))*(P.air<.1?1.5:0);
+  const a=handCam.aspect,s=Math.sin(Math.PI*Math.sqrt(swing)),b=Math.sin(Math.PI*2*Math.sqrt(swing)),n=walk&&Math.hypot(P.vx,P.vz)>.5?.012:0;
+  const z=a<1?.55:1;hand.scale.setScalar(z);arm.scale.setScalar(z);
+  hand.position.set((a<1?.4*a:Math.min(.44,.34*a))-s*.24*z+Math.sin(walk)*n,(a<1?-.13:-.3)+b*.08-s*.06+Math.abs(Math.cos(walk))*n+Math.sin(time*1.8)*.004,-.85-s*.12);
+  hand.rotation.set(-.35-s*.95,-.45+s*.35,.22+s*.6);
+  // the forearm always runs from the hand down to the player's side
+  arm.position.set(0,-.05*z,0).applyEuler(hand.rotation).add(hand.position);arm.lookAt(a<1?.5*a:.62,-.95,-.35);
+  handMat.color.copy(solid.color).lerp(day,.35);R.clearDepth();R.render(handScene,handCam)}
+const moths=[...Array(12)].map((_,i)=>{const g=new THREE.Group(),m=new THREE.MeshBasicMaterial({color:i%2?0xff8f9c:0xffe08a});
+  g.add(new THREE.Mesh(new THREE.OctahedronGeometry(.22),m));for(const s of[-1,1]){const w=new THREE.Mesh(new THREE.CircleGeometry(.35,5),new THREE.MeshBasicMaterial({color:0xfff3df,side:2,transparent:true,opacity:.8}));w.geometry.translate(s*.4,0,0);w.rotation.x=1.57;g.add(w)}scene.add(g);return g});
+function populate(){
+  shards.forEach(m=>scene.remove(m));if(beam)scene.remove(beam);
+  shards=isles.slice(1).map((q,i)=>{const m=new THREE.Mesh(new THREE.OctahedronGeometry(.5),new THREE.MeshBasicMaterial({color:0xfffbe0}));m.scale.y=1.6;
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(.06,.06,40,6),new THREE.MeshBasicMaterial({color:0xfff6c8,transparent:true,opacity:.45,fog:false,depthWrite:false}));pole.position.y=13;m.add(pole);
+    m.position.set(q.x+.5,q.top+.4,q.z+.5);m.visible=!st.got[i];scene.add(m);return m});
+  beam=new THREE.Mesh(new THREE.CylinderGeometry(3,.4,90,16,1,true),new THREE.MeshBasicMaterial({color:0xffe9a0,transparent:true,opacity:.4,side:2,fog:false,depthWrite:false}));beam.position.set(56.5,isles[0].top+45,56.5);beam.visible=st.won;scene.add(beam);
+}
+
+const P={x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,pitch:0,air:0,eye:1.55,safe:0};
+const home=()=>{P.x=56.5;P.z=63.5;P.y=surface(56,63)+1.05;P.vx=P.vy=P.vz=0;P.yaw=0;P.pitch=.05};
+const solidAt=(X,Y,Z,r,h)=>{for(let x=Math.floor(X-r);x<=Math.floor(X+r);x++)for(let y=Math.floor(Y);y<=Math.floor(Y+h);y++)for(let z=Math.floor(Z-r);z<=Math.floor(Z+r);z++)if(get(x,y,z))return true;return false},hits=()=>solidAt(P.x,P.y,P.z,.3,1.7);
+// is there a block right under the player's feet?
+const footing=()=>{P.y-=.15;const h=hits();P.y+=.15;return h};
+let sneakOn=false;const sneaking=()=>sneakOn||!!(K.ShiftLeft||K.ShiftRight);
+function slide(a,d,guard){const n=Math.ceil(Math.abs(d)/.08)||1;for(let i=0;i<n;i++){P[a]+=d/n;if(hits()||guard&&!footing()){P[a]-=d/n;P['v'+a]=0;return true}}return false}
+function ray(){const v=new THREE.Vector3(0,0,-1).applyEuler(cam.rotation),d=[v.x,v.y,v.z],o=[cam.position.x,cam.position.y,cam.position.z],c=o.map(Math.floor),s=d.map(Math.sign),t=d.map((q,i)=>q?((q>0?c[i]+1:c[i])-o[i])/q:1e9),k=d.map(q=>q?Math.abs(1/q):1e9);let last=null;
+  for(let i=0;i<24;i++){if(get(...c))return{c,last};const a=t[0]<t[1]?(t[0]<t[2]?0:2):(t[1]<t[2]?1:2);if(t[a]>6)return null;last=c.slice();c[a]+=s[a];t[a]+=k[a]}return null}
+let msgT;const say=t=>{$('msg').textContent=t;$('msg').style.opacity=1;clearTimeout(msgT);msgT=setTimeout(()=>$('msg').style.opacity=0,3500)};
+// sneaking over an edge and looking down: build the next block of the bridge right under the player
+const ledge=()=>{if(!sneaking()||P.pitch>-.6||!footing())return null;const c=[Math.floor(P.x),Math.floor(P.y-.15),Math.floor(P.z)];return inside(...c)&&!get(...c)?{c,last:c}:null};
+function act(put){const h=put&&ledge()||ray();if(!h)return;
+  if(!put){const b=get(...h.c);if(b===HEART){set(...h.c,0);return finish(true)}st.inv[b-1]++;set(...h.c,0)}
+  else{if(!h.last||!inside(...h.last))return;if(!st.inv[sel])return say(`Out of ${B[sel+1][0].toLowerCase()}. Dig some more.`);
+    world[id(...h.last)]=sel+1;const bad=hits()||foes.some(m=>m.on&&wedged(m));world[id(...h.last)]=0;if(bad)return;st.inv[sel]--;set(...h.last,sel+1)}
+  bar()}
+function bar(){[...$('bar').children].forEach((b,i)=>{b.lastChild.textContent=st.inv[i];b.setAttribute('aria-pressed',i===sel)})}
+$('bar').innerHTML=B.slice(1,HEART).map(b=>`<button aria-label="${b[0]}" title="${b[0]}"><i style="background:#${(b[2]||b[1]).toString(16).padStart(6,'0')}"></i><span></span></button>`).join('');
+const choose=i=>{sel=(i+8)%8;bar();say(B[sel+1][0])};[...$('bar').children].forEach((b,i)=>b.onclick=()=>choose(i));
+
+// Mosslings: they sprout near the player, hop after them and pounce. Three sword hits send one off
+const SCALE=1.12,BONK=5,REACH=3.3,band=n=>Math.min(3,1+(n>>2)),FRONT=[.8,.8,1,.55,.7,.94];
+const away=()=>{for(const m of foes){m.on=m.g.visible=m.shade.visible=false;m.wait=foes.indexOf(m)<band(st.lv)?10+foes.indexOf(m)*9:1e9}};
+function mossling(){
+  const mat=new THREE.MeshBasicMaterial({vertexColors:true}),g=new THREE.Group(),part=(x,y)=>{const p=new THREE.Group();p.position.set(x,y,0);g.add(p);return p},box=(to,...a)=>slab(to,...a,mat,FRONT);
+  const stone=0xc9b08c,moss=0x7c9a4e,paw=0xb59872,leaf=0xa3c25f,white=0xfbf7ec;g.rotation.order='YXZ';
+  for(const p of[
+    [.6,.48,.46,0,.56,0,stone],[.5,.08,.36,0,.285,0,stone],[.17,.1,.13,0,.22,0,stone],[.7,.11,.11,0,.56,0,stone],
+    [.644,.16,.504,0,.78,0,moss],[.54,.05,.4,0,.885,0,moss],[.1,.06,.504,-.272,.67,0,moss],[.1,.06,.504,.272,.67,0,moss],[.644,.05,.1,0,.675,0,moss],
+    [.05,.035,.02,0,.683,-.242,moss],[.36,.05,.02,0,.675,.242,moss],
+    [.05,.045,.012,-.16,.472,-.232,0xe8a08c],[.05,.045,.012,.16,.472,-.232,0xe8a08c],[.1,.026,.01,0,.479,-.231,0x5f3a35],[.06,.02,.01,0,.456,-.231,0x5f3a35],
+    [.022,.018,.012,-.019,.483,-.234,white],[.022,.018,.012,.019,.483,-.234,white]])box(g,...p);
+  const eyes=part(0,.6),sprig=part(0,.9);
+  for(const x of[-.105,.105]){const c=x*.93;for(const[w,h]of[[.17,.12],[.12,.17]])box(eyes,w,h,.04,x,0,-.245,white);for(const[w,h]of[[.104,.07],[.07,.104]])box(eyes,w,h,.012,c,0,-.268,0x5f4a3f);box(eyes,.032,.032,.008,c+.018,.02,-.276,0xffffff)}
+  box(sprig,.026,.09,.036,0,.045,0,leaf);box(sprig,.12,.055,.036,.065,.105,0,leaf).rotation.z=.45;box(sprig,.1,.055,.036,-.055,.1,0,leaf).rotation.z=-.5;
+  const arms=[1,-1].map(s=>{const p=part(s*.33,.56);box(p,.1,.19,.14,s*.05,-.025,0,moss);box(p,.13,.14,.17,s*.065,-.19,0,paw);return p});
+  const legs=[1,-1].map(s=>{const p=part(s*.15,.215);box(p,.13,.15,.15,0,-.052,0,moss);box(p,.15,.09,.22,0,-.17,-.025,paw);return p});
+  const shade=new THREE.Mesh(new THREE.CircleGeometry(.42,18),new THREE.MeshBasicMaterial({color:0x2a1030,transparent:true,opacity:.3,depthWrite:false}));shade.rotation.x=-1.57;scene.add(g,shade);
+  return{g,mat,eyes,sprig,arms,legs,shade,on:false,wait:1e9,x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,s:'',t:0,hp:3,safe:0,hurt:-9,ground:false,w:0,ex:0,ez:0,et:0,hit:false,won:false}}
+const foes=[0,1,2].map(mossling);
+const mode=(m,s)=>{m.s=s;m.t=0};
+const wedged=m=>solidAt(m.x,m.y,m.z,.3,1);
+// nothing solid on the straight line between two points
+const clear=(a,b)=>{const n=Math.ceil(Math.hypot(b[0]-a[0],b[1]-a[1],b[2]-a[2])/.15);for(let i=1;i<n;i++)if(get(...a.map((q,j)=>Math.floor(q+(b[j]-q)*i/n))))return false;return true};
+function emerge(m){
+  for(let i=0;i<40;i++){const a=Math.random()*6.283,d=6+Math.random()*6,x=Math.floor(P.x+Math.cos(a)*d),z=Math.floor(P.z+Math.sin(a)*d),y=surface(x,z),b=get(x,y,z);
+    if(y<0||b===4||b===5||b===HEART||Math.abs(y+1-P.y)>5)continue;
+    Object.assign(m,{on:true,x:x+.5,y:y+1.001,z:z+.5,vx:0,vy:0,vz:0,hp:3,hurt:-9,safe:0,ex:x+.5,ez:z+.5,et:0,won:false,hit:false,yaw:Math.atan2(x-P.x,z-P.z)});mode(m,'grow');burst([x,y+.6,z],10,7);
+    if(!emerge.met){emerge.met=1;say('A Mossling! Whack it with your sword before it bonks you.')}return}
+  m.wait=2}
+const leave=(m,t)=>{m.on=m.g.visible=m.shade.visible=false;m.wait=t};
+function beaten(m){const max=rules(st.lv).time,add=Math.max(0,Math.round(Math.min(BONK,max-st.left)));st.left=Math.min(max,st.left+BONK);say(`Mossling beaten! +${add} seconds`);leave(m,20)}
+function bonk(m,dx,dz){m.hit=true;if(time<P.safe)return;P.safe=time+1.5;P.vx=dx*10;P.vz=dz*10;P.vy=6;P.air=1;st.left=Math.max(1,st.left-BONK);say(`Bonk! −${BONK} seconds`);
+  $('ouch').style.transition='none';$('ouch').style.opacity=1;requestAnimationFrame(()=>requestAnimationFrame(()=>{$('ouch').style.transition='';$('ouch').style.opacity=0}))}
+// the Mossling under the crosshair and within reach of the sword
+function foe(){const v=new THREE.Vector3(0,0,-1).applyEuler(cam.rotation),d=[v.x,v.y,v.z],o=[cam.position.x,cam.position.y,cam.position.z];let best=REACH,who=null;
+  for(const m of foes){if(!m.on||m.s==='gone'||m.s==='beat')continue;let a=0,b=REACH;[[m.x-.5,m.x+.5],[m.y-.1,m.y+1.2],[m.z-.5,m.z+.5]].forEach(([l,h],i)=>{const p=(l-o[i])/(d[i]||1e-9),q=(h-o[i])/(d[i]||1e-9);a=Math.max(a,Math.min(p,q));b=Math.min(b,Math.max(p,q))});
+    if(a<=b&&a<best&&clear(o,o.map((q,i)=>q+d[i]*a))){best=a;who=m}}
+  return who}
+function whack(m){if(time<m.safe)return;m.hp--;m.safe=time+.45;m.hurt=time;m.et=0;m.ex=m.x;m.ez=m.z;m.vx=-Math.sin(P.yaw)*6;m.vz=-Math.cos(P.yaw)*6;m.vy=4.5;m.ground=false;burst([m.x-.5,m.y+.1,m.z-.5],10,8);mode(m,m.hp>0?'stun':'beat')}
+let cut=0,cutAt=0;
+function strike(){if(!(hold.dig||cut)||time<cutAt)return;cut=0;cutAt=time+.38;swing=swing||.01;const m=foe();if(m)whack(m)}
+function shift(m,a,d){const n=Math.ceil(Math.abs(d)/.08)||1;for(let i=0;i<n;i++){m[a]+=d/n;if(wedged(m)){m[a]-=d/n;m['v'+a]=0;return true}}return false}
+// is there land to stand on, at most five blocks down?
+const land=(m,x,z)=>{for(let j=0;j<6;j++)if(get(Math.floor(x),Math.floor(m.y-.05)-j,Math.floor(z)))return true;return false};
+function tick(m,dt){
+  if(!m.on){m.wait-=dt;if(m.wait<=0)emerge(m);return}
+  m.t+=dt;const dx=P.x-m.x,dz=P.z-m.z,d=Math.hypot(dx,dz)||.01,ux=dx/d,uz=dz/d,near=Math.abs(P.y-m.y)<1.5,sees=()=>clear([m.x,m.y+.6,m.z],[P.x,P.y+.9,P.z]);let go=0,face=true;
+  if(m.s==='grow'){if(m.t>.8)mode(m,'chase')}
+  else if(m.s==='chase'){if(d<2.1&&near&&m.ground&&sees()){mode(m,'windup');m.et=0;m.ex=m.x;m.ez=m.z}else if(d>.9)go=Math.min(5.6,4+st.lv*.2)}
+  else if(m.s==='windup'){if(m.t>.55){mode(m,'pounce');m.vx=ux*7;m.vz=uz*7;m.vy=4.2;m.ground=m.hit=false}}
+  else if(m.s==='pounce'){face=false;if(!m.hit&&d<1.25&&near&&sees())bonk(m,ux,uz);if(m.t>.3&&m.ground)mode(m,m.hit?'cheer':'rest')}
+  else if(m.s==='rest'){face=false;if(m.t>1)mode(m,'chase')}
+  else if(m.s==='cheer'){if(m.ground)m.vy=4;if(m.t>1.4)mode(m,'chase')}
+  else if(m.s==='stun'){if(m.t>.4&&m.ground)mode(m,'chase')}
+  else if(m.t>.5){burst([m.x-.5,m.y,m.z-.5],10,12);return m.s==='beat'?beaten(m):leave(m,4)}
+  if(face){let a=Math.atan2(-dx,-dz)-m.yaw;a=Math.atan2(Math.sin(a),Math.cos(a));m.yaw+=a*(1-Math.exp(-dt*10))}
+  const flung=m.s==='stun'||m.s==='beat';
+  if(m.s!=='pounce'&&(!flung||m.ground)){const e=1-Math.exp(-dt*(m.ground?10:5));m.vx+=(ux*go-m.vx)*e;m.vz+=(uz*go-m.vz)*e}
+  if(!flung){if(!land(m,m.x+Math.sign(m.vx)*.45,m.z))m.vx=0;if(!land(m,m.x,m.z+Math.sign(m.vz)*.45))m.vz=0}
+  const px=m.x,pz=m.z,wx=shift(m,'x',m.vx*dt),wz=shift(m,'z',m.vz*dt);if((wx||wz)&&go&&m.ground)m.vy=8.2;
+  m.vy=Math.max(-32,m.vy-23*dt);const down=m.vy<0;m.ground=shift(m,'y',m.vy*dt)&&down;
+  if(m.y<-12)return time-m.hurt<5?beaten(m):leave(m,5);
+  // lost the player or stuck behind something: burrow and come up closer
+  if(m.s==='chase'){m.et+=dt;if(m.et>3){if(Math.hypot(m.x-m.ex,m.z-m.ez)<1||d>24)mode(m,'gone');m.et=0;m.ex=m.x;m.ez=m.z}}
+  m.w+=Math.hypot(m.x-px,m.z-pz)*4.2;pose(m,go)}
+function pose(m,go){
+  const t=m.t,s=m.s,up=x=>1-(1-Math.min(1,x))**3,L=go&&m.ground?Math.sin(m.w)*.55:0;let ar=-L,al=L,lr=L,ll=-L,lean=go?-.08:0,roll=go?Math.sin(m.w)*.07:0,tall=1+Math.sin(time*3)*.012,size=1,spin=0,lid=(time+foes.indexOf(m))%3.7<.12?.12:1;
+  if(!m.ground&&s==='chase'){ar=al=1.1;lr=.4;ll=-.3}
+  if(s==='grow'){const k=Math.min(1,t/.6);size=Math.max(.01,k*(1+Math.sin(k*3.14)*.35));ar=al=2.2*(1-k)}
+  if(s==='windup'){const k=up(t/.3);ar=al=2.75*k;lean=.32*k;tall=1-.12*k;roll=Math.sin(t*45)*.03*k;lr=-.2*k;ll=.2*k}
+  if(s==='pounce'){const k=up(t/.18);ar=2.75-1.9*k;al=2.75-1.6*k;lean=.32-.7*k;tall=1.08;lr=-.6;ll=-.4}
+  if(s==='rest'){ar=al=.15;roll=Math.sin(t*9)*.12;lid=.45;tall=.94}
+  if(s==='cheer'){ar=2.6+Math.sin(t*18)*.3;al=2.6-Math.sin(t*18)*.3}
+  if(s==='stun'){ar=al=-.8;lr=.5;ll=.35;lean=.4;lid=.25}
+  if(s==='beat'||s==='gone'){const k=Math.min(1,t/.5);size=Math.max(.01,1-k*k);spin=s==='beat'?k*9:0;lid=.2;ar=al=2.4}
+  m.g.position.set(m.x,m.y+(go&&m.ground?Math.abs(Math.sin(m.w))*.07:0),m.z);m.g.rotation.set(lean,m.yaw+spin,roll);m.g.scale.set(size*SCALE/Math.sqrt(tall),size*SCALE*tall,size*SCALE/Math.sqrt(tall));
+  m.arms[0].rotation.x=ar;m.arms[1].rotation.x=al;m.legs[0].rotation.x=lr;m.legs[1].rotation.x=ll;m.eyes.scale.y=lid;m.sprig.rotation.z=Math.sin(time*5+m.w)*.12;m.sprig.rotation.x=lean*-.8;m.g.visible=true;
+  let y=Math.floor(m.y+.05);for(let j=0;j<8&&!get(Math.floor(m.x),y-1,Math.floor(m.z));j++)y--;m.shade.position.set(m.x,y+.015,m.z);m.shade.scale.setScalar(size);m.shade.visible=!!get(Math.floor(m.x),y-1,Math.floor(m.z))}
+
+// breaking: hold on one block until it gives; looking away or letting go starts over
+const dig={k:'',t:0,p:0,n:0};
+function chop(dt){const h=hold.dig&&!hold.put&&!foe()&&ray();if(!h){dig.k='';dig.p=0;return}
+  const k=h.c.join(),b=get(...h.c);if(k!==dig.k){dig.k=k;dig.t=dig.n=0}
+  dig.t+=dt;dig.p=dig.t/HARD[b];if(dig.t>(dig.n+.6)*.38){dig.n++;burst(h.c,b,2)}
+  if(dig.p>=1){dig.k='';dig.p=0;burst(h.c,b,12);act(false)}}
+const K={},hold={dig:0,put:0};let next=0,drag=null,stick=null,mx=0,mz=0;
+const turn=(x,y,k)=>{P.yaw-=x*k;P.pitch=Math.max(-1.55,Math.min(1.55,P.pitch-y*k))};
+const GEM='<b class="gem"><i></i>heartstone</b>';
+function card(h,p,b){$('title').textContent=h;$('text').innerHTML=p;$('go').textContent=b;$('menu').hidden=false}
+const brief=n=>{const r=rules(n);return`You have ${clock(r.time)}. The ${GEM} is ${r.deep?`buried ${r.deep} block${r.deep>1?'s':''} deep`:'in plain sight'} on one of the outer isles.`};
+function result(){const n=st.lv;if(st.over==='won')card('Found it!',`Level ${n} cleared with ${clock(st.left)} to spare.<br>Level ${n+1}: ${brief(n+1)}`,`Play level ${n+1}`);
+  else card('Time’s up',`The heartstone was ${Math.round(st.off)} m away. Try level ${n} again in a new world. ${brief(n)}`,'Try again')}
+function finish(won){st.over=won?'won':'lost';st.off=gap();pause();result();if(document.pointerLockElement)document.exitPointerLock()}
+function pause(){playing=false;card(`Level ${st.lv}`,`${clock(st.left)} left on the clock. Find the ${GEM} and dig it up.`,'Continue');for(const k in K)K[k]=0;hold.dig=hold.put=0;dig.k='';dig.p=swing=cut=0;mx=mz=0;save()}
+function play(){playing=true;$('menu').hidden=true;$('c').focus();if(!document.body.classList.contains('t'))try{const p=$('c').requestPointerLock();p&&p.catch&&p.catch(()=>{})}catch{}}
+if(matchMedia('(pointer:coarse)').matches){document.body.classList.add('t');$('keys').innerHTML='<dt>Left side</dt><dd>Drag to move</dd><dt>Right side</dt><dd>Drag to look</dd><dt>Dig</dt><dd>Swing at a Mossling, or hold to break a block</dd><dt>Jump</dt><dd>Hold in the air to glide</dd><dt>Sneak</dt><dd>Tap on or off: you can’t fall off edges</dd>'}
+$('go').onclick=()=>{if(st.over)begin(null,st.over==='won'?st.lv+1:st.lv);play();if(st.left===rules(st.lv).time)say(`Level ${st.lv}. Find the heartstone!`)};
+let sure=0;$('fresh').onclick=()=>{if(!sure){sure=1;$('fresh').textContent='Back to level 1?';setTimeout(()=>{sure=0;$('fresh').textContent='Start over'},3000);return}sure=0;$('fresh').textContent='Start over';begin(null);play()};
+document.addEventListener('pointerlockchange',()=>{if(!document.pointerLockElement&&playing)pause()});
+addEventListener('blur',()=>playing&&pause());
+addEventListener('keydown',e=>{if(!playing)return;if(e.code==='Escape')return pause();if(/^(Space|Arrow)/.test(e.code))e.preventDefault();K[e.code]=1;if(/^Digit[1-8]$/.test(e.code))choose(+e.code[5]-1);if(!e.repeat&&e.code==='KeyF'){hold.dig=cut=1;next=0}if(!e.repeat&&e.code==='KeyR'){hold.put=1;next=0}});
+addEventListener('keyup',e=>{K[e.code]=0;if(e.code==='KeyF')hold.dig=0;if(e.code==='KeyR')hold.put=0});
+addEventListener('wheel',e=>playing&&choose(sel+Math.sign(e.deltaY)),{passive:true});
+addEventListener('contextmenu',e=>e.preventDefault());
+$('c').addEventListener('pointerdown',e=>{if(!playing)return;
+  if(e.pointerType==='touch'){if(e.clientX<innerWidth*.45&&!stick)stick={id:e.pointerId,x:e.clientX,y:e.clientY};else drag={id:e.pointerId,x:e.clientX,y:e.clientY};$('c').setPointerCapture(e.pointerId)}
+  else if(document.pointerLockElement){hold[e.button===2?'put':'dig']=1;if(e.button!==2)cut=1;next=0}else drag={id:e.pointerId,x:e.clientX,y:e.clientY}});
+// second mouse button pressed while the first is held arrives as mousedown only
+addEventListener('mousemove',e=>document.pointerLockElement&&turn(e.movementX,e.movementY,.0023));
+addEventListener('pointermove',e=>{if(drag&&e.pointerId===drag.id){turn(e.clientX-drag.x,e.clientY-drag.y,.006);drag.x=e.clientX;drag.y=e.clientY}
+  if(stick&&e.pointerId===stick.id){mx=Math.max(-1,Math.min(1,(e.clientX-stick.x)/45));mz=Math.max(-1,Math.min(1,(e.clientY-stick.y)/45))}});
+for(const n of['pointerup','pointercancel'])addEventListener(n,e=>{if(drag&&drag.id===e.pointerId)drag=null;if(stick&&stick.id===e.pointerId){stick=null;mx=mz=0}if(e.pointerType==='mouse')hold.dig=hold.put=0});
+for(const[n,f]of[['dig',v=>{hold.dig=v;cut=v||cut;next=0}],['put',v=>{hold.put=v;next=0}],['jump',v=>K.Space=v]]){$(n).onpointerdown=e=>{e.preventDefault();$(n).setPointerCapture(e.pointerId);f(1)};$(n).onpointerup=$(n).onpointercancel=()=>f(0)}
+
+const gap=()=>Math.hypot(P.x-heart[0]-.5,P.y+.9-heart[1]-.5,P.z-heart[2]-.5);
+$('sneak').onclick=()=>{sneakOn=!sneakOn;$('sneak').setAttribute('aria-pressed',sneakOn)};
+function step(dt){
+  const old=st.left;st.left-=dt;for(const n of[60,30,10])if(old>n&&st.left<=n)say(`${n} seconds left!`);
+  if(st.left<=0){st.left=0;return finish(false)}
+  const f=(K.KeyS||K.ArrowDown?1:0)-(K.KeyW||K.ArrowUp?1:0)+mz,r=(K.KeyD||K.ArrowRight?1:0)-(K.KeyA||K.ArrowLeft?1:0)+mx,l=Math.max(1,Math.hypot(f,r)),sn=sneaking(),sp=sn?2.6:7,c=Math.cos(P.yaw),s=Math.sin(P.yaw),e=1-Math.exp(-dt*(P.air<.1?14:4));
+  P.vx+=((r*c+f*s)/l*sp-P.vx)*e;P.vz+=((f*c-r*s)/l*sp-P.vz)*e;
+  if(K.Space&&P.air<.12&&P.vy<=0){P.vy=8.2;P.air=1}
+  P.vy-=23*dt;const gl=K.Space&&P.vy<-1.8;if(gl)P.vy=-1.8;P.vy=Math.max(P.vy,-32);P.air+=dt;
+  const down=P.vy<0,guard=sn&&down&&footing();slide('x',P.vx*dt,guard);slide('z',P.vz*dt,guard);P.eye+=((sn?1.35:1.55)-P.eye)*(1-Math.exp(-dt*14));if(slide('y',P.vy*dt)&&down)P.air=0;
+  if(P.y<-12){home();say('The wind carried you home.')}
+  cam.position.set(P.x,P.y+P.eye,P.z);cam.rotation.set(P.pitch,P.yaw,0);
+  strike();for(const m of foes)tick(m,dt);chop(dt);if(!playing)return;if(hold.put&&time>next){act(true);next=time+.24}
+  shards.forEach((m,i)=>{if(!st.got[i]&&Math.hypot(P.x-m.position.x,P.y+1-m.position.y,P.z-m.position.z)<1.9){st.got[i]=1;m.visible=false;edited=true;const n=st.got.filter(Boolean).length;const max=rules(st.lv).time,add=Math.round(Math.min(BONUS,max-st.left));st.left=Math.min(max,st.left+BONUS);say(n<6?`Star shard ${n} of 6. +${add} seconds`:'All six shards! Light the beacon to reveal the heartstone.')}});
+  if(!st.won&&st.got.every(Boolean)&&Math.hypot(P.x-56.5,P.z-56.5)<4){st.won=true;beam.visible=true;edited=true;say('The beacon burns! Follow the arrow to the heartstone.')}
+}
+let hudT=0;
+function goal(){
+  const g=gap(),L=rules(st.lv),h=g<BURN?3:g<L.hot?2:g<L.warm?1:0;
+  $('lv').textContent=`Level ${st.lv}`;$('clock').textContent=clock(st.left);$('hunt').classList.toggle('low',st.left<=30);
+  $('heat').textContent=['Cold','Warm','Hot','Burning!'][h];$('heat').style.background=['#3f7fa6','#b8622a','#c8412c','#d81b5b'][h];
+  const n=st.got.filter(Boolean).length;let t=st.won?{x:heart[0]+.5,z:heart[2]+.5}:n<6?null:{x:56.5,z:56.5},best=1e9;if(!t)shards.forEach((m,i)=>{const d=Math.hypot(m.position.x-P.x,m.position.z-P.z);if(!st.got[i]&&d<best){best=d;t=m.position}});
+  const dx=t.x-P.x,dz=t.z-P.z,a=Math.atan2(dx,-dz)+P.yaw,i=((Math.round(a/(Math.PI/4))%8)+8)%8;
+  $('goal').textContent=`${st.won?'':`Shards ${n}/6   `}${'↑↗→↘↓↙←↖'[i]} ${st.won?'heartstone':n<6?'next':'beacon'} ${Math.round(Math.hypot(dx,dz))} m`}
+const day=new THREE.Color(1,1,1),dark=new THREE.Color(.36,.34,.62),fd=new THREE.Color(0xffd2a0),fn=new THREE.Color(0x4a2c66);
+let was=performance.now(),saveT=0;
+function frame(now){requestAnimationFrame(frame);const dt=Math.min(.05,(now-was)/1000);was=now;
+  const w=innerWidth,h=innerHeight;if(frame.w!==w||frame.h!==h){frame.w=w;frame.h=h;R.setSize(w,h,false);cam.aspect=handCam.aspect=w/h;cam.updateProjectionMatrix();handCam.updateProjectionMatrix()}
+  if(playing){time+=dt;st.t+=dt;step(dt)}
+  const k=Math.max(0,Math.min(1,.5-Math.cos(st.t/240*6.283)*.9-.35));solid.color.lerpColors(day,dark,k);scene.fog.color.lerpColors(fd,fn,k);$('night').style.opacity=k;
+  cam.position.set(P.x,P.y+P.eye,P.z);cam.rotation.set(P.pitch,P.yaw,0);
+  const q=now/1000;shards.forEach((m,i)=>m.rotation.y=q+i);
+  moths.forEach((m,i)=>{const o=isles[i%7],a=q*.25+i*2.4;m.position.set(o.x+Math.cos(a)*(o.r*.6),o.h+7+Math.sin(q+i)*1.2,o.z+Math.sin(a)*(o.r*.6));m.rotation.y=-a;m.children[1].rotation.y=Math.sin(q*9+i)*.6;m.children[2].rotation.y=-m.children[1].rotation.y});
+  const near=playing&&foe(),hit=playing&&!near&&ray();$('aim').classList.toggle('foe',!!near);for(const m of foes){m.mat.color.copy(solid.color);if(time-m.hurt<.16){m.mat.color.g*=.45;m.mat.color.b*=.45}}pick.visible=!!hit;if(hit)pick.position.set(hit.c[0]+.5,hit.c[1]+.5,hit.c[2]+.5);
+  if(now>hudT){hudT=now+150;goal()}if((edited||playing)&&now>saveT){saveT=now+2000;save()}
+  crack.visible=!!hit&&dig.p>0;if(crack.visible){crack.position.copy(pick.position);crack.material.map=cracks[Math.min(4,Math.floor(dig.p*5))]}
+  $('aim').style.setProperty('--p',playing?dig.p:0);
+  for(const m of chips)if(m.life>0){m.life-=dt;m.v.y-=14*dt;m.position.addScaledVector(m.v,dt);m.rotation.x+=dt*7;m.visible=m.life>0}
+  R.clear();R.render(scene,cam);if(playing)drawHand(dt)}
+const state=()=>({...st,p:[P.x,P.y,P.z,P.yaw,P.pitch]});
+function save(){edited=false;try{localStorage.setItem(KEY,JSON.stringify(state()))}catch{}}
+function begin(s,lv=1){st=s&&s.e&&s.lv?s:{lv,left:rules(lv).time,over:'',seed:Math.floor(Math.random()*1e6),e:{},inv:[0,0,0,0,0,60,8,0],got:[0,0,0,0,0,0],won:false,t:0};
+  generate();for(let i=0;i<N;i++)for(let j=0;j<N;j++)build(i,j);populate();
+  if(st.p){[P.x,P.y,P.z,P.yaw,P.pitch]=st.p;P.vx=P.vy=P.vz=0;if(hits())home()}else home();P.safe=0;away();bar();save()}
+function start(d){let s=d&&d.e&&d.lv?d:null;if(!s)try{s=JSON.parse(localStorage.getItem(KEY))}catch{}begin(s);$('text').innerHTML=`Find the hidden ${GEM} and dig it up before time runs out. Level ${st.lv}: ${brief(st.lv)}`;if(st.over)result();else if(st.left<rules(st.lv).time)$('go').textContent='Continue';requestAnimationFrame(frame)}
+const hot=window.claude?.hot;hot?.snapshot?.(()=>st?state():{});hot?.ready?hot.ready(start):start(hot?.data??{});
+}
+</script></body></html>
